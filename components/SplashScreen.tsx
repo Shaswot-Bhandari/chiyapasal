@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { KettleIcon } from "./KettleIcon";
+import { Coffee } from "lucide-react";
+// (Removed KettleIcon import)
 
 interface SplashScreenProps {
   isReady: boolean;
@@ -31,7 +32,7 @@ export function SplashScreen({ isReady }: SplashScreenProps) {
       style={{ opacity }}
     >
       <div className="relative animate-pulse flex flex-col items-center gap-6">
-        <KettleIcon size={80} className="text-[#d97b3f] opacity-80" />
+        <Coffee size={80} className="text-[#d97b3f] opacity-80" />
         
         {/* Steam animation */}
         <div className="absolute -top-12 flex gap-4">

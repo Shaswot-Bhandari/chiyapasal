@@ -7,32 +7,41 @@ interface ChiyaLoversProps {
 }
 
 export function ChiyaLovers({ accent }: ChiyaLoversProps) {
-  const baseCount = 142;
-  const [count, setCount] = useState(baseCount);
+  const [count, setCount] = useState(0);
 
   useEffect(() => {
-    // Fluctuate the count every 3-5 seconds
-    const fluctuate = () => {
-      const drift = Math.floor(Math.random() * 11) - 5; // -5 to +5
-      const newCount = Math.max(50, baseCount + drift); // Never go below 50
-      setCount(newCount);
+    // Generate or retrieve session ID for this tab
+    let sessionId = sessionStorage.getItem("chiyapasal_session_id");
+    if (!sessionId) {
+      sessionId = crypto.randomUUID();
+      sessionStorage.setItem("chiyapasal_session_id", sessionId);
+    }
+
+    const updatePresence = async () => {
+      try {
+        const response = await fetch("/api/presence", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ sessionId }),
+        });
+        const data = await response.json();
+        if (typeof data.count === 'number') {
+          setCount(data.count);
+        }
+      } catch (error) {
+        console.error("Failed to update presence:", error);
+      }
     };
 
-    // Initial fluctuation
-    fluctuate();
+    // Initial heartbeat
+    updatePresence();
 
-    // Set up random interval
-    const scheduleNext = () => {
-      const delay = 3000 + Math.random() * 2000; // 3-5 seconds
-      return setTimeout(() => {
-        fluctuate();
-        timeoutRef = scheduleNext();
-      }, delay);
-    };
+    // Set up heartbeat interval every 15 seconds
+    const intervalId = setInterval(updatePresence, 15000);
 
-    let timeoutRef = scheduleNext();
-
-    return () => clearTimeout(timeoutRef);
+    return () => clearInterval(intervalId);
   }, []);
 
   return (

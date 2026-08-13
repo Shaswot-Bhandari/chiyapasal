@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { Yatra_One, Noto_Sans_Devanagari, Inter } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
+import { Analytics } from '@vercel/analytics/react';
+import { SpeedInsights } from '@vercel/speed-insights/next';
 
 const inter = Inter({subsets:['latin'],variable:'--font-sans'});
 
@@ -17,6 +19,7 @@ const notoSansDevanagari = Noto_Sans_Devanagari({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://chiyapasal.com"),
   title: "Chiya Pasal | Immersive Lofi & Ambient Tea Shop",
   description: "Experience the cozy, atmospheric vibe of a Nepali tea shop. Switch between Morning, Rain, and Night scenes with integrated lofi music, ambient sounds, and Nepali cultural touches.",
   openGraph: {
@@ -67,6 +70,8 @@ export default function RootLayout({
         className={`${yatraOne.variable} ${notoSansDevanagari.variable} antialiased`}
       >
         {children}
+        <Analytics />
+        <SpeedInsights />
       </body>
     </html>
   );
