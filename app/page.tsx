@@ -228,15 +228,12 @@ export default function Home() {
               onToggleMute={toggleMute}
             />
           )}
-          <a
-            href="https://www.instagram.com/shaswot.b_/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-1 text-[11px] sm:text-xs text-white/70 hover:text-white transition-colors duration-200 font-[family-name:var(--font-noto-sans-devanagari)]"
+          <span
+            className="mt-1 text-[11px] sm:text-xs text-white/70 font-[family-name:var(--font-noto-sans-devanagari)]"
             style={{ textShadow: "0 1px 6px rgba(0,0,0,0.8)" }}
           >
-            Made with ❤️ by Shaswot
-          </a>
+            Made with ❤️
+          </span>
         </div>
       </div>
     </div>
