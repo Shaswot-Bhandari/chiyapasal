@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-export function MorningEffect() {
+export function MorningEffect({ mouseX = 0, mouseY = 0 }: { mouseX?: number; mouseY?: number }) {
   const [leaves, setLeaves] = useState<any[]>([]);
   const [birds, setBirds] = useState<any[]>([]);
 
@@ -48,7 +48,13 @@ export function MorningEffect() {
   return (
     <>
       {/* Birds — non-interactive, behind content */}
-      <div className="fixed inset-0 pointer-events-none z-[7] overflow-hidden">
+      <div
+        className="fixed inset-0 pointer-events-none z-[7] overflow-hidden"
+        style={{
+          transform: `translate(${mouseX * -0.6}%, ${mouseY * -0.6}%)`,
+          transition: "transform 0.15s ease-out",
+        }}
+      >
         <div
           className="absolute top-0 left-0 bottom-0 w-[60vw] md:w-[45vw] overflow-hidden"
           style={{
@@ -81,7 +87,10 @@ export function MorningEffect() {
       </div>
 
       {/* Interactive leaves — ABOVE content */}
-      <div className="fixed inset-0 pointer-events-none z-[25] overflow-hidden" style={{ contain: "layout style" }}>
+      <div
+        className="fixed inset-0 pointer-events-none z-[25] overflow-hidden"
+        style={{ contain: "layout style", transform: `translate(${mouseX * -0.9}%, ${mouseY * -0.9}%)`, transition: "transform 0.1s ease-out" }}
+      >
         {leaves.map((leaf) => (
           <div
             key={`leaf-${leaf.id}`}

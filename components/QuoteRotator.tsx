@@ -67,12 +67,12 @@ export function QuoteRotator() {
         </svg>
 
         <span
-          className="font-[family-name:var(--font-noto-sans-devanagari)] text-base sm:text-lg leading-snug"
+          className="font-[family-name:var(--font-noto-sans-devanagari)] text-sm sm:text-base leading-snug line-clamp-2"
           style={{ color: "#f5ead7" }}
         >
           {quote.text}
           {quote.author && (
-            <span className="opacity-60 text-sm ml-1.5">— {quote.author}</span>
+            <span className="opacity-60 text-xs sm:text-sm ml-1.5">— {quote.author}</span>
           )}
         </span>
       </button>

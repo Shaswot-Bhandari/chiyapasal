@@ -15,6 +15,98 @@ function registerGsapOnce() {
   }
 }
 
+// Marquee component: only scrolls when text actually overflows the container
+function MarqueeText({
+  children,
+  className,
+  accent,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  accent: string;
+}) {
+  const outerRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLSpanElement>(null);
+  const [overflows, setOverflows] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setReducedMotion(mq.matches);
+    const handler = () => setReducedMotion(mq.matches);
+    mq.addEventListener("change", handler);
+    return () => mq.removeEventListener("change", handler);
+  }, []);
+
+  useEffect(() => {
+    const checkOverflow = () => {
+      const outer = outerRef.current;
+      const inner = innerRef.current;
+      if (!outer || !inner) return;
+
+      // Compare inner text width against outer container width
+      const outerWidth = outer.clientWidth;
+      const innerWidth = inner.scrollWidth;
+      
+      setOverflows(innerWidth > outerWidth + 2);
+    };
+
+    // Double RAF to wait for font rendering & layout recalculation
+    const rafId = requestAnimationFrame(() => {
+      requestAnimationFrame(checkOverflow);
+    });
+
+    window.addEventListener("resize", checkOverflow);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", checkOverflow);
+    };
+  }, [children]);
+
+  const shouldAnimate = overflows && !reducedMotion;
+  const duration = innerRef.current
+    ? Math.max(8, innerRef.current.scrollWidth / 35)
+    : 10;
+
+  return (
+    <div ref={outerRef} className={`relative overflow-hidden w-full ${className ?? ""}`}>
+      {shouldAnimate ? (
+        <div
+          className="inline-flex whitespace-nowrap"
+          style={{
+            animation: `marquee-scroll ${duration}s linear infinite`,
+            animationDelay: "1.2s",
+          }}
+        >
+          <span ref={innerRef} className="inline-block pr-10">
+            {children}
+          </span>
+          <span className="inline-block pr-10" aria-hidden="true">
+            {children}
+          </span>
+        </div>
+      ) : (
+        <span ref={innerRef} className="block truncate whitespace-nowrap">
+          {children}
+        </span>
+      )}
+
+      {shouldAnimate && (
+        <style>{`
+          @keyframes marquee-scroll {
+            0% {
+              transform: translateX(0);
+            }
+            100% {
+              transform: translateX(-50%);
+            }
+          }
+        `}</style>
+      )}
+    </div>
+  );
+}
+
 function formatTime(seconds: number): string {
   if (!isFinite(seconds) || seconds < 0) return "0:00";
   const mins = Math.floor(seconds / 60);
@@ -384,13 +476,21 @@ export function NowPlaying({
               <p className="text-[10px] sm:text-[11px] font-bold tracking-widest uppercase text-white/50 mb-1 truncate">
                 {playlistLabel}
               </p>
-              <h2 className="text-lg sm:text-xl font-bold text-white truncate leading-tight drop-shadow-md">
+              <MarqueeText
+                key={`title-${currentTrack.videoId}`}
+                className="text-lg sm:text-xl font-bold text-white leading-tight drop-shadow-md"
+                accent={accent}
+              >
                 {currentTrack.title || "Loading..."}
-              </h2>
+              </MarqueeText>
               {currentTrack.artist && (
-                <p className="text-sm text-white/80 truncate mt-0.5 font-medium drop-shadow-sm">
+                <MarqueeText
+                  key={`artist-${currentTrack.videoId}`}
+                  className="text-sm text-white/80 mt-0.5 font-medium drop-shadow-sm"
+                  accent={accent}
+                >
                   {currentTrack.artist}
-                </p>
+                </MarqueeText>
               )}
             </div>
 

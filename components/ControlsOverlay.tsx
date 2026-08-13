@@ -10,8 +10,32 @@ interface ControlsOverlayProps {
 export function ControlsOverlay({ sceneId }: ControlsOverlayProps) {
   // Ambient Sound State
   const [isMuted, setIsMuted] = useState(false);
-  const [volume, setVolume] = useState(0.4);
+  const [volume, setVolume] = useState(0.3);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  // Load saved ambient BG volume on mount (SSR safe)
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("chiyapasal_bg_volume");
+      if (saved !== null) {
+        const parsed = parseFloat(saved);
+        if (!isNaN(parsed) && parsed >= 0 && parsed <= 1.0) {
+          setVolume(parsed);
+        }
+      }
+    } catch (e) {
+      console.warn("Failed to read bg volume from localStorage:", e);
+    }
+  }, []);
+
+  const changeBgVolume = (newVol: number) => {
+    setVolume(newVol);
+    try {
+      localStorage.setItem("chiyapasal_bg_volume", newVol.toString());
+    } catch (e) {
+      console.warn("Failed to save bg volume to localStorage:", e);
+    }
+  };
 
   // Top Controls State
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -100,8 +124,9 @@ export function ControlsOverlay({ sceneId }: ControlsOverlayProps) {
                step="0.05"
                value={volume}
                onChange={(e) => {
-                 setVolume(parseFloat(e.target.value));
-                 if (isMuted && parseFloat(e.target.value) > 0) setIsMuted(false);
+                 const val = parseFloat(e.target.value);
+                 changeBgVolume(val);
+                 if (isMuted && val > 0) setIsMuted(false);
                }}
                className="w-full accent-white/80 h-1 bg-white/20 rounded-lg appearance-none cursor-pointer"
              />
@@ -162,8 +187,9 @@ export function ControlsOverlay({ sceneId }: ControlsOverlayProps) {
                 step="0.05"
                 value={volume}
                 onChange={(e) => {
-                  setVolume(parseFloat(e.target.value));
-                  if (isMuted && parseFloat(e.target.value) > 0) setIsMuted(false);
+                  const val = parseFloat(e.target.value);
+                  changeBgVolume(val);
+                  if (isMuted && val > 0) setIsMuted(false);
                 }}
                 className="w-full accent-white h-1 bg-white/20 rounded-lg appearance-none"
               />

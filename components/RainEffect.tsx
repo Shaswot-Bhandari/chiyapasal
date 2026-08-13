@@ -41,7 +41,7 @@ function generateLightningPath(): string {
   return path;
 }
 
-export function RainEffect() {
+export function RainEffect({ mouseX = 0, mouseY = 0 }: { mouseX?: number; mouseY?: number }) {
   const [raindrops, setRaindrops] = useState<Raindrop[]>([]);
   const [lensDrops, setLensDrops] = useState<LensDrop[]>([]);
   const [bolts, setBolts] = useState<LightningBolt[]>([]);
@@ -115,7 +115,10 @@ export function RainEffect() {
   return (
     <>
       {/* Falling rain — non-interactive */}
-      <div className="absolute inset-0 z-[7] pointer-events-none overflow-hidden" style={{ contain: "strict" }}>
+      <div
+        className="absolute inset-0 z-[7] pointer-events-none overflow-hidden"
+        style={{ contain: "strict", transform: `translate(${mouseX * -0.7}%, ${mouseY * -0.7}%)`, transition: "transform 0.1s ease-out" }}
+      >
         {raindrops.map((drop) => (
           <div
             key={drop.id}

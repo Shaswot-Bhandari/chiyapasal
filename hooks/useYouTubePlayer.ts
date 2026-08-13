@@ -41,8 +41,23 @@ export function useYouTubePlayer(initialMoodId: string) {
   const [currentTrack, setCurrentTrack] = useState<Track>(EMPTY_TRACK);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [volume, setVolumeState] = useState(80);
+  const [volume, setVolumeState] = useState(70);
   const [isMuted, setIsMuted] = useState(false);
+
+  // Load saved music volume on mount (SSR safe)
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("chiyapasal_music_volume");
+      if (saved !== null) {
+        const parsed = parseInt(saved, 10);
+        if (!isNaN(parsed) && parsed >= 0 && parsed <= 100) {
+          setVolumeState(parsed);
+        }
+      }
+    } catch (e) {
+      console.warn("Failed to read music volume from localStorage:", e);
+    }
+  }, []);
 
   const currentMoodRef = useRef(initialMoodId);
   const queueRef = useRef<number[]>(shuffledIndices(TRACKS_BY_MOOD[initialMoodId].length));
@@ -176,6 +191,11 @@ export function useYouTubePlayer(initialMoodId: string) {
 
   const setVolume = (v: number) => {
     setVolumeState(v);
+    try {
+      localStorage.setItem("chiyapasal_music_volume", v.toString());
+    } catch (e) {
+      console.warn("Failed to save music volume to localStorage:", e);
+    }
     if (playerRef.current?.setVolume) {
       playerRef.current.setVolume(v);
     }

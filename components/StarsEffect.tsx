@@ -29,7 +29,7 @@ interface ShootingStar {
   top: number;
 }
 
-export function StarsEffect() {
+export function StarsEffect({ mouseX = 0, mouseY = 0 }: { mouseX?: number; mouseY?: number }) {
   const [stars, setStars] = useState<Star[]>([]);
   const [fireflies, setFireflies] = useState<Firefly[]>([]);
   const [shootingStars, setShootingStars] = useState<ShootingStar[]>([]);
@@ -109,8 +109,11 @@ export function StarsEffect() {
 
   return (
     <>
-      {/* Twinkling stars — non-interactive, simplified box-shadow */}
-      <div className="absolute z-[7] pointer-events-none overflow-hidden stars-container" style={{ contain: "strict" }}>
+      {/* Twinkling stars — non-interactive */}
+      <div
+        className="absolute z-[7] pointer-events-none overflow-hidden stars-container"
+        style={{ contain: "strict", transform: `translate(${mouseX * -0.5}%, ${mouseY * -0.5}%)`, transition: "transform 0.15s ease-out" }}
+      >
         {stars.map((star) => (
           <div
             key={star.id}
