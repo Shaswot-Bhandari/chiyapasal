@@ -189,16 +189,16 @@ export default function Home() {
       <ChiyaLovers accent={currentScene.accent} />
 
       {/* Text Content - positioned in upper third */}
-      <div className="relative z-20 flex flex-col items-center justify-start min-h-screen pt-[22vh] sm:pt-[28vh] px-4 pb-48 pointer-events-none">
+      <div className="relative z-20 flex flex-col items-center justify-start min-h-screen pt-[12vh] sm:pt-[18vh] md:pt-[24vh] lg:pt-[28vh] px-4 pb-48 pointer-events-none">
         <div className="text-center">
           <h1
-            className="text-5xl sm:text-6xl md:text-7xl lg:text-8xl xl:text-9xl 2xl:text-[10rem] font-[family-name:var(--font-yatra-one)] text-white mb-3 sm:mb-4 transition-opacity duration-300"
+            className="text-4xl sm:text-6xl md:text-7xl lg:text-8xl xl:text-9xl 2xl:text-[10rem] font-[family-name:var(--font-yatra-one)] text-white mb-2 sm:mb-4 transition-opacity duration-300"
             style={{ textShadow: "0 2px 12px rgba(0,0,0,0.4)" }}
           >
             {currentScene.labelNp}
           </h1>
           <p
-            className="text-lg sm:text-xl md:text-2xl font-[family-name:var(--font-noto-sans-devanagari)] text-white/95 transition-opacity duration-300"
+            className="text-xs sm:text-base md:text-xl lg:text-2xl font-[family-name:var(--font-noto-sans-devanagari)] text-white/95 transition-opacity duration-300"
             style={{ textShadow: "0 2px 12px rgba(0,0,0,0.4)" }}
           >
             {currentScene.labelEn}
@@ -207,8 +207,8 @@ export default function Home() {
       </div>
 
       {/* Quote + Now Playing, pinned together at the bottom */}
-      <div className="fixed bottom-0 left-0 right-0 z-30 flex flex-col items-center safe-bottom pb-3 pt-2 pointer-events-none max-h-[50dvh]">
-        <div className="pointer-events-auto flex flex-col items-center w-full px-2 sm:px-4 gap-3 sm:gap-5 xl:max-w-3xl xl:mx-auto overflow-hidden">
+      <div className="fixed bottom-0 left-0 right-0 z-30 flex flex-col items-center safe-bottom pb-2 sm:pb-3 pt-1 pointer-events-none max-h-[50dvh]">
+        <div className="pointer-events-auto flex flex-col items-center w-full px-2 sm:px-4 gap-2 sm:gap-4 xl:max-w-3xl xl:mx-auto overflow-hidden">
           <QuoteRotator />
           {isReady && (
             <NowPlaying
