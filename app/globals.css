@@ -1,27 +1,262 @@
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-noto-sans-devanagari), Arial, Helvetica, sans-serif;
 }
 
-@layer utilities {
-  .text-balance {
-    text-wrap: balance;
+@layer base {
+  .theme {
+    --font-heading: var(--font-sans);
+    --font-sans: var(--font-sans);
+  }
+  :root {
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.145 0 0);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.145 0 0);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.145 0 0);
+    --primary: oklch(0.205 0 0);
+    --primary-foreground: oklch(0.985 0 0);
+    --secondary: oklch(0.97 0 0);
+    --secondary-foreground: oklch(0.205 0 0);
+    --muted: oklch(0.97 0 0);
+    --muted-foreground: oklch(0.556 0 0);
+    --accent: oklch(0.97 0 0);
+    --accent-foreground: oklch(0.205 0 0);
+    --destructive: oklch(0.577 0.245 27.325);
+    --border: oklch(0.922 0 0);
+    --input: oklch(0.922 0 0);
+    --ring: oklch(0.708 0 0);
+    --chart-1: oklch(0.87 0 0);
+    --chart-2: oklch(0.556 0 0);
+    --chart-3: oklch(0.439 0 0);
+    --chart-4: oklch(0.371 0 0);
+    --chart-5: oklch(0.269 0 0);
+    --radius: 0.625rem;
+    --sidebar: oklch(0.985 0 0);
+    --sidebar-foreground: oklch(0.145 0 0);
+    --sidebar-primary: oklch(0.205 0 0);
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.97 0 0);
+    --sidebar-accent-foreground: oklch(0.205 0 0);
+    --sidebar-border: oklch(0.922 0 0);
+    --sidebar-ring: oklch(0.708 0 0);
+  }
+  .dark {
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0);
+    --card-foreground: oklch(0.985 0 0);
+    --popover: oklch(0.205 0 0);
+    --popover-foreground: oklch(0.985 0 0);
+    --primary: oklch(0.922 0 0);
+    --primary-foreground: oklch(0.205 0 0);
+    --secondary: oklch(0.269 0 0);
+    --secondary-foreground: oklch(0.985 0 0);
+    --muted: oklch(0.269 0 0);
+    --muted-foreground: oklch(0.708 0 0);
+    --accent: oklch(0.269 0 0);
+    --accent-foreground: oklch(0.985 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 15%);
+    --ring: oklch(0.556 0 0);
+    --chart-1: oklch(0.87 0 0);
+    --chart-2: oklch(0.556 0 0);
+    --chart-3: oklch(0.439 0 0);
+    --chart-4: oklch(0.371 0 0);
+    --chart-5: oklch(0.269 0 0);
+    --sidebar: oklch(0.205 0 0);
+    --sidebar-foreground: oklch(0.985 0 0);
+    --sidebar-primary: oklch(0.488 0.243 264.376);
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.269 0 0);
+    --sidebar-accent-foreground: oklch(0.985 0 0);
+    --sidebar-border: oklch(1 0 0 / 10%);
+    --sidebar-ring: oklch(0.556 0 0);
+  }
+  * {
+    @apply border-border outline-ring;
+  }
+  body {
+    @apply text-foreground;
+  }
+  html {
+    @apply font-sans;
   }
 }
+
+/* Custom slider accent color styling */
+.slider-accent [data-slot="slider-range"] {
+  background: var(--slider-accent) !important;
+}
+
+.slider-accent [data-slot="slider-thumb"] {
+  background: white !important;
+  box-shadow: 0 0 8px var(--slider-accent) !important;
+}
+
+.slider-accent [data-slot="slider-thumb"]:hover {
+  box-shadow: 0 0 12px var(--slider-accent) !important;
+}
+
+/* Orientation-based background image visibility */
+.bg-wide {
+  display: block;
+}
+
+.bg-mobile {
+  display: none;
+}
+
+@media (orientation: portrait) {
+  .bg-wide {
+    display: none;
+  }
+  
+  .bg-mobile {
+    display: block;
+  }
+}
+
+/* Safe-area-aware fixed corner positioning */
+.safe-top {
+  top: max(0.5rem, env(safe-area-inset-top));
+}
+
+.safe-left {
+  left: max(0.5rem, env(safe-area-inset-left));
+}
+
+.safe-right {
+  right: max(0.5rem, env(safe-area-inset-right));
+}
+
+.safe-bottom {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+@media (min-width: 640px) {
+  .safe-top {
+    top: max(1.5rem, env(safe-area-inset-top));
+  }
+  
+  .safe-left {
+    left: max(1.5rem, env(safe-area-inset-left));
+  }
+  
+  .safe-right {
+    right: max(1.5rem, env(safe-area-inset-right));
+  }
+}
+
+@keyframes spin-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin-vinyl {
+  animation: spin-slow 10s linear infinite;
+}
+
+.animate-spin-paused {
+  animation-play-state: paused !important;
+}
+
+/* Morning Effect Keyframes */
+@keyframes leaf-fall {
+  0% {
+    transform: translateY(-10vh) rotate(0deg);
+  }
+  100% {
+    transform: translateY(110vh) rotate(360deg);
+  }
+}
+
+@keyframes leaf-sway {
+  0% {
+    transform: translateX(-30px) rotate(-15deg);
+  }
+  100% {
+    transform: translateX(30px) rotate(15deg);
+  }
+}
+
+@keyframes bird-fly {
+  0% {
+    transform: translateX(-10vw);
+  }
+  100% {
+    transform: translateX(70vw);
+  }
+}
+
+@keyframes bird-bob {
+  0% {
+    transform: translateY(-15px);
+  }
+  100% {
+    transform: translateY(15px);
+  }
+}
+
+/* Interactivity Keyframes */
+@keyframes leaf-burst-particle {
+  0% {
+    transform: translate(0, 0) scale(0.5);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--tx), var(--ty)) scale(1.5);
+    opacity: 0;
+  }
+}
+
+@keyframes shooting-star {
+  0% {
+    transform: translate(0, 0) rotate(-45deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-80vw, 80vh) rotate(-45deg);
+    opacity: 0;
+  }
+}
+
+@keyframes lightning-flash {
+  0% { opacity: 0; }
+  10% { opacity: 0.8; }
+  15% { opacity: 0; }
+  25% { opacity: 0.5; }
+  35% { opacity: 0; }
+  100% { opacity: 0; }
+}
+
+@keyframes firefly-wander {
+  0% { transform: translate(0, 0); opacity: 0.2; }
+  25% { transform: translate(15px, -15px); opacity: 1; }
+  50% { transform: translate(30px, 0); opacity: 0.2; }
+  75% { transform: translate(15px, 15px); opacity: 1; }
+  100% { transform: translate(0, 0); opacity: 0.2; }
+}
+
+@keyframes water-splash {
+  0% {
+    transform: translate(-50%, -50%) scale(0.5);
+    opacity: 0.8;
+  }
+  100% {
+    transform: translate(calc(-50% + var(--tx)), calc(-50% + var(--ty))) scale(1.2);
+    opacity: 0;
+  }
+}
+
