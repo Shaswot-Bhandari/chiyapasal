@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { Draggable } from "gsap/Draggable";
-import { SkipBack, SkipForward, Volume2, VolumeX } from "lucide-react";
+import { SkipBack, SkipForward, Volume2, VolumeX, Minimize2, Maximize2 } from "lucide-react";
 import { KettleIcon } from "@/components/KettleIcon";
 import type { Track } from "@/lib/tracks";
 
@@ -150,6 +150,31 @@ export function NowPlaying({
   const [isSeeking, setIsSeeking] = useState(false);
   const [seekValue, setSeekValue] = useState(0);
   const [seekDelta, setSeekDelta] = useState(0);
+  const [isCompact, setIsCompact] = useState(false);
+
+  // SSR-safe load of compact player preference
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("chiyapasal_compact_player");
+      if (saved !== null) {
+        setIsCompact(saved === "true");
+      }
+    } catch (e) {
+      console.warn("Failed to read compact player state:", e);
+    }
+  }, []);
+
+  const toggleCompact = () => {
+    setIsCompact((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("chiyapasal_compact_player", next.toString());
+      } catch (e) {
+        console.warn("Failed to save compact player state:", e);
+      }
+      return next;
+    });
+  };
 
   const containerRef = useRef<HTMLDivElement>(null);
   const albumArtRef = useRef<HTMLDivElement>(null);
@@ -403,22 +428,128 @@ export function NowPlaying({
   const deltaSign = seekDelta > 0 ? "+" : seekDelta < 0 ? "-" : "";
   const indicatorText = `${deltaSign}${deltaFormatted}s (${formatTime(displayTime)})`;
 
+  if (isCompact) {
+    return (
+      <div className="w-full max-w-lg mx-auto px-4 select-none pt-4 transition-all duration-300">
+        <div
+          ref={containerRef}
+          className="rounded-full px-4 py-2.5 sm:px-5 sm:py-3 flex items-center gap-3 sm:gap-4 relative transition-all duration-300 shadow-2xl border"
+          style={{
+            ...glassStyle,
+            borderColor: `${accent}40`,
+          }}
+        >
+          {/* Smooth Radial Ambient Glow */}
+          <div
+            className="absolute inset-0 rounded-full pointer-events-none opacity-30"
+            style={{
+              background: `radial-gradient(circle at center, ${accent}50 0%, transparent 70%)`,
+              filter: "blur(12px)",
+            }}
+          />
+
+          {/* Tea Cup Icon */}
+          <div className="shrink-0 w-5 h-5 sm:w-6 sm:h-6 flex items-center justify-center relative z-10">
+            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full h-full drop-shadow-sm">
+              <path d="M9 7Q10 4 9 2" stroke="#f5ead7" strokeWidth="1.5" strokeLinecap="round" fill="none" opacity="0.6" className="animate-pulse" />
+              <path d="M13 6Q12 3 13 1" stroke="#f5ead7" strokeWidth="1.5" strokeLinecap="round" fill="none" opacity="0.6" className="animate-pulse" style={{ animationDelay: "0.5s" }} />
+              <ellipse cx="11" cy="20" rx="9" ry="2.5" fill="#f1f5f9" />
+              <ellipse cx="11" cy="20" rx="7" ry="1.5" fill="#e2e8f0" />
+              <path d="M17 11.5C20 11.5 21 12.5 21 14.5C21 16.5 19 17 17 17" stroke="#f1f5f9" strokeWidth="2" fill="none" />
+              <path d="M4 10C4 16 6.5 19 11 19C15.5 19 18 16 18 10H4Z" fill="#f8fafc" />
+              <ellipse cx="11" cy="10" rx="7" ry="1.5" fill="#9a3412" />
+            </svg>
+          </div>
+
+          {/* Song Title & Artist Marquee */}
+          <div className="flex-1 min-w-0 relative z-10">
+            <MarqueeText
+              key={`compact-${currentTrack.videoId}`}
+              className="text-xs sm:text-sm font-bold text-white leading-tight"
+              accent={accent}
+            >
+              {currentTrack.title || "Loading..."}
+              {currentTrack.artist ? ` — ${currentTrack.artist}` : ""}
+            </MarqueeText>
+          </div>
+
+          {/* Transport Controls */}
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0 relative z-10">
+            <button
+              onClick={onPrevious}
+              aria-label="Previous track"
+              className="p-1.5 rounded-full hover:bg-white/15 active:scale-95 transition text-white/80 hover:text-white"
+            >
+              <SkipBack size={14} fill="currentColor" />
+            </button>
+
+            <KettleIcon
+              isPlaying={isPlaying}
+              accent={accent}
+              onToggle={onTogglePlayPause}
+              onWhistle={handleWhistle}
+            />
+
+            <button
+              onClick={onNext}
+              aria-label="Next track"
+              className="p-1.5 rounded-full hover:bg-white/15 active:scale-95 transition text-white/80 hover:text-white"
+            >
+              <SkipForward size={14} fill="currentColor" />
+            </button>
+          </div>
+
+          {/* Mute Button */}
+          <button
+            onClick={onToggleMute}
+            aria-label={isMuted ? "Unmute" : "Mute"}
+            className="p-1.5 rounded-full hover:bg-white/15 transition text-white/75 hover:text-white shrink-0 relative z-10"
+          >
+            {isMuted || volume === 0 ? <VolumeX size={14} /> : <Volume2 size={14} />}
+          </button>
+
+          {/* Expand Button */}
+          <button
+            onClick={toggleCompact}
+            aria-label="Expand player"
+            className="p-1.5 rounded-full hover:bg-white/15 transition text-white/75 hover:text-white shrink-0 relative z-10"
+            title="Expand Player"
+          >
+            <Maximize2 size={14} />
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="w-full max-w-2xl mx-auto px-4 select-none pt-12 sm:pt-16">
+    <div className="w-full max-w-2xl mx-auto px-4 select-none pt-12 sm:pt-16 relative">
       <div
         ref={containerRef}
         className="rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row items-center sm:items-stretch gap-4 sm:gap-6 relative transition-all duration-300"
         style={{
           ...glassStyle,
-          boxShadow: `0 20px 50px -10px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 0 40px -10px ${accent}60`,
           borderColor: `${accent}40`
         }}
       >
-        {/* Accent Glow backdrop inside sleeve */}
+        {/* Smooth Radial Ambient Glow (Replaces hard rectangle div) */}
         <div
-          className="absolute top-0 left-0 w-48 h-full rounded-l-3xl blur-3xl pointer-events-none opacity-20 transition-colors duration-500"
-          style={{ background: accent }}
+          className="absolute inset-0 rounded-3xl pointer-events-none transition-colors duration-500 opacity-30"
+          style={{
+            background: `radial-gradient(circle at 25% 50%, ${accent}60 0%, transparent 65%)`,
+            filter: "blur(20px)",
+          }}
         />
+
+        {/* Minimize Button in Full View Header */}
+        <button
+          onClick={toggleCompact}
+          className="absolute top-3 right-3 z-30 p-1.5 rounded-full bg-black/30 hover:bg-white/20 text-white/70 hover:text-white transition-all"
+          title="Minimize Player"
+          aria-label="Minimize Player"
+        >
+          <Minimize2 size={15} />
+        </button>
 
         {/* LEFT: Vinyl Record sticking out of the sleeve */}
         <div className="relative shrink-0 w-28 h-28 sm:w-32 sm:h-32 -mt-16 sm:-mt-20 cursor-grab active:cursor-grabbing touch-none group">

@@ -16,7 +16,7 @@ export const scenes: Scene[] = [
     bgImage: "/scenes/chiya-morning.webp",
     bgImageMobile: "/scenes/chiya-morning-mobile.webp",
     playlistLabel: "बिहानको प्लेलिस्ट",
-    accent: "#d97b3f",
+    accent: "#f97316",
   },
   {
     id: "night",
@@ -25,7 +25,7 @@ export const scenes: Scene[] = [
     bgImage: "/scenes/chiya-night.webp",
     bgImageMobile: "/scenes/chiya-night-mobile.webp",
     playlistLabel: "बेलुकाको प्लेलिस्ट",
-    accent: "#f4b942",
+    accent: "#c084fc",
   },
   {
     id: "rain",
@@ -34,6 +34,6 @@ export const scenes: Scene[] = [
     bgImage: "/scenes/chiya-rain.webp",
     bgImageMobile: "/scenes/chiya-rain-mobile.webp",
     playlistLabel: "झरीको प्लेलिस्ट",
-    accent: "#7fa8b8",
+    accent: "#38bdf8",
   },
 ];
