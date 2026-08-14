@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { Draggable } from "gsap/Draggable";
-import { SkipBack, SkipForward, Volume2, VolumeX, Minimize2, Maximize2 } from "lucide-react";
+import { SkipBack, SkipForward, Volume2, VolumeX, Minimize2, Maximize2, X } from "lucide-react";
 import { KettleIcon } from "@/components/KettleIcon";
 import type { Track } from "@/lib/tracks";
 
@@ -29,6 +29,7 @@ function MarqueeText({
   const innerRef = useRef<HTMLSpanElement>(null);
   const [overflows, setOverflows] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const animationIdRef = useRef(`marquee-${Math.random().toString(36).substr(2, 9)}`);
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -44,28 +45,44 @@ function MarqueeText({
       const inner = innerRef.current;
       if (!outer || !inner) return;
 
+      // Force reflow to get accurate measurements
+      outer.offsetHeight;
+      
       // Compare inner text width against outer container width
       const outerWidth = outer.clientWidth;
       const innerWidth = inner.scrollWidth;
       
-      setOverflows(innerWidth > outerWidth + 2);
+      setOverflows(innerWidth > outerWidth + 5); // Increased tolerance for better detection
     };
 
-    // Double RAF to wait for font rendering & layout recalculation
-    const rafId = requestAnimationFrame(() => {
-      requestAnimationFrame(checkOverflow);
-    });
+    let rafId: number;
+    const scheduleCheck = () => {
+      rafId = requestAnimationFrame(() => {
+        requestAnimationFrame(checkOverflow);
+      });
+    };
 
-    window.addEventListener("resize", checkOverflow);
+    // Initial check with delay to ensure DOM is ready
+    setTimeout(scheduleCheck, 50);
+
+    // ResizeObserver watches the outer container directly for layout changes
+    const resizeObserver = new ResizeObserver(() => {
+      setTimeout(scheduleCheck, 10); // Small delay to allow layout to settle
+    });
+    
+    if (outerRef.current) {
+      resizeObserver.observe(outerRef.current);
+    }
+
     return () => {
       cancelAnimationFrame(rafId);
-      window.removeEventListener("resize", checkOverflow);
+      resizeObserver.disconnect();
     };
   }, [children]);
 
   const shouldAnimate = overflows && !reducedMotion;
   const duration = innerRef.current
-    ? Math.max(8, innerRef.current.scrollWidth / 35)
+    ? Math.max(6, Math.min(15, innerRef.current.scrollWidth / 40)) // Better speed calculation
     : 10;
 
   return (
@@ -74,28 +91,32 @@ function MarqueeText({
         <div
           className="inline-flex whitespace-nowrap"
           style={{
-            animation: `marquee-scroll ${duration}s linear infinite`,
-            animationDelay: "1.2s",
+            animation: `${animationIdRef.current} ${duration}s linear infinite`,
+            animationDelay: "1s", // Delay before starting animation
+            animationFillMode: "both",
           }}
         >
-          <span ref={innerRef} className="inline-block pr-10">
+          <span ref={innerRef} className="inline-block pr-8">
             {children}
           </span>
-          <span className="inline-block pr-10" aria-hidden="true">
+          <span className="inline-block pr-8" aria-hidden="true">
             {children}
           </span>
         </div>
       ) : (
-        <span ref={innerRef} className="block truncate whitespace-nowrap">
+        <span 
+          ref={innerRef} 
+          className="block truncate whitespace-nowrap text-center sm:text-left"
+        >
           {children}
         </span>
       )}
 
       {shouldAnimate && (
         <style>{`
-          @keyframes marquee-scroll {
+          @keyframes ${animationIdRef.current} {
             0% {
-              transform: translateX(0);
+              transform: translateX(0%);
             }
             100% {
               transform: translateX(-50%);
@@ -115,6 +136,7 @@ function formatTime(seconds: number): string {
 }
 
 interface NowPlayingProps {
+  isReady: boolean;
   isPlaying: boolean;
   currentTrack: Track;
   playlistLabel: string;
@@ -132,6 +154,7 @@ interface NowPlayingProps {
 }
 
 export function NowPlaying({
+  isReady,
   isPlaying,
   currentTrack,
   playlistLabel,
@@ -151,6 +174,48 @@ export function NowPlaying({
   const [seekValue, setSeekValue] = useState(0);
   const [seekDelta, setSeekDelta] = useState(0);
   const [isCompact, setIsCompact] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const [iframeSize, setIframeSize] = useState({ w: 640, h: 360 });
+
+  // Refs for vinyl and spin decoration
+  const vinylContainerRef = useRef<HTMLDivElement>(null);
+  const iframeOverlayRef = useRef<HTMLDivElement>(null);
+  const spinDecoRef = useRef<HTMLDivElement>(null);
+  const albumArtRef = useRef<HTMLDivElement>(null);
+  const albumImgRef = useRef<HTMLImageElement>(null);
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const songDetailsRef = useRef<HTMLDivElement>(null);
+  const spinIndicatorRef = useRef<HTMLDivElement>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  const spinTweenRef = useRef<gsap.core.Tween | null>(null);
+  const isDraggingRef = useRef(false);
+  const prevVideoIdRef = useRef<string>("");
+  const isMountedRef = useRef(false);
+
+  // Initialize kettle whistle audio
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      try {
+        audioRef.current = new Audio("/sounds/kettle-whistle.mp3");
+        audioRef.current.volume = 0.5;
+      } catch (e) {
+        console.warn("Failed to initialize kettle whistle audio:", e);
+        audioRef.current = null;
+      }
+    }
+  }, []);
+
+  const handleWhistle = () => {
+    if (audioRef.current) {
+      audioRef.current.currentTime = 0;
+      audioRef.current.play().catch((err) => {
+        console.log("Whistle sound audio notice:", err?.message || err);
+      });
+    }
+  };
 
   // SSR-safe load of compact player preference
   useEffect(() => {
@@ -176,36 +241,90 @@ export function NowPlaying({
     });
   };
 
-  const containerRef = useRef<HTMLDivElement>(null);
-  const albumArtRef = useRef<HTMLDivElement>(null);
-  const albumImgRef = useRef<HTMLImageElement>(null);
-  const songDetailsRef = useRef<HTMLDivElement>(null);
-  const spinIndicatorRef = useRef<HTMLDivElement>(null);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-
-  const spinTweenRef = useRef<gsap.core.Tween | null>(null);
-  const isDraggingRef = useRef(false);
-  const dragStartTimeRef = useRef(0);
-  const lastSpinAngleRef = useRef(0);
-  const prevVideoIdRef = useRef<string>("");
-  const isMountedRef = useRef(false);
-
-  // Initialize kettle whistle audio
+  // Responsive iframe sizing calculations
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      audioRef.current = new Audio("/sounds/kettle-whistle.mp3");
-      audioRef.current.volume = 0.5;
+    const updateSize = () => {
+      const vw = window.innerWidth || 1024; // Fallback for undefined window dimensions
+      let baseW, baseH;
+
+      // Calculate base dimensions based on viewport
+      if (vw <= 400) {
+        baseW = 280;
+        baseH = 158;
+      } else if (vw <= 639) {
+        baseW = 320;
+        baseH = 180;
+      } else if (vw <= 1023) {
+        baseW = 480;
+        baseH = 270;
+      } else {
+        baseW = 640;
+        baseH = 360;
+      }
+
+      // Apply safety constraints with fallbacks for undefined window dimensions
+      const maxW = (window.innerWidth || 1024) * 0.9;
+      const maxH = (window.innerHeight || 768) * 0.8;
+
+      let finalW = baseW;
+      let finalH = baseH;
+
+      // Preserve aspect ratio when applying constraints
+      if (finalW > maxW) {
+        finalW = maxW;
+        finalH = (finalW * baseH) / baseW;
+      }
+      if (finalH > maxH) {
+        finalH = maxH;
+        finalW = (finalH * baseW) / baseH;
+      }
+
+      setIframeSize({ w: Math.floor(finalW), h: Math.floor(finalH) });
+    };
+
+    updateSize();
+    
+    try {
+      window.addEventListener("resize", updateSize);
+      return () => window.removeEventListener("resize", updateSize);
+    } catch (e) {
+      console.warn("Failed to register resize event listener:", e);
+      return () => {}; // No-op cleanup
     }
   }, []);
 
-  const handleWhistle = () => {
-    if (audioRef.current) {
-      audioRef.current.currentTime = 0;
-      audioRef.current.play().catch((err) => {
-        console.log("Whistle sound audio notice:", err?.message || err);
-      });
+
+  // Expand/collapse event handlers
+  const handleExpandClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (closing) return;
+    // Enable iframe on all devices including mobile
+    setExpanded(true);
+  };
+
+  const handleClose = () => {
+    setClosing(true);
+    setExpanded(false);
+    setTimeout(() => setClosing(false), 300);
+  };
+
+  const handleBackdropClick = (e: React.MouseEvent) => {
+    if (e.target === e.currentTarget) {
+      handleClose();
     }
   };
+
+  // ESC key handler for closing expanded overlay
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && expanded) {
+        handleClose();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [expanded]);
 
   // Sync seek slider value with currentTime when not dragging
   useEffect(() => {
@@ -225,11 +344,11 @@ export function NowPlaying({
     );
   }, []);
 
-  // Continuous spinning loop tied to isPlaying state
+  // Continuous spinning loop tied to isPlaying state - targets spinDecoRef
   const startSpinning = () => {
-    if (!albumArtRef.current) return;
+    if (!spinDecoRef.current) return;
     if (spinTweenRef.current) spinTweenRef.current.kill();
-    spinTweenRef.current = gsap.to(albumArtRef.current, {
+    spinTweenRef.current = gsap.to(spinDecoRef.current, {
       duration: 8,
       rotation: "+=360",
       repeat: -1,
@@ -238,11 +357,11 @@ export function NowPlaying({
   };
 
   const stopSpinning = () => {
-    if (!albumArtRef.current) return;
+    if (!spinDecoRef.current) return;
     if (spinTweenRef.current) {
       spinTweenRef.current.kill();
-      const currentRot = Number(gsap.getProperty(albumArtRef.current, "rotation")) || 0;
-      gsap.to(albumArtRef.current, {
+      const currentRot = Number(gsap.getProperty(spinDecoRef.current, "rotation")) || 0;
+      gsap.to(spinDecoRef.current, {
         duration: 0.5,
         rotation: Math.round(currentRot / 360) * 360,
         ease: "power2.out",
@@ -270,24 +389,40 @@ export function NowPlaying({
   useEffect(() => { seekValueRef.current = seekValue; }, [seekValue]);
   useEffect(() => { onSeekRef.current = onSeek; }, [onSeek]);
 
-  // Interactive Draggable vinyl (spin to seek)
+  // Interactive Draggable vinyl (spin to seek) - proper rotation-based seeking
   useEffect(() => {
     registerGsapOnce();
-    if (!albumArtRef.current) return;
+    if (!vinylContainerRef.current || !spinDecoRef.current) {
+      console.log("❌ Draggable: Missing refs", {
+        vinylContainer: !!vinylContainerRef.current,
+        spinDeco: !!spinDecoRef.current,
+      });
+      return;
+    }
 
-    const draggableInstances = Draggable.create(albumArtRef.current, {
+    console.log("✅ Draggable: Creating rotation-based draggable instance");
+    
+    let startRotation = 0;
+    let startSeekTime = 0;
+    
+    const draggableInstances = Draggable.create(vinylContainerRef.current, {
       type: "rotation",
+      inertia: true,
+      lockAxis: false,
       onDragStart: function (this: any) {
+        console.log("🎯 Draggable: Rotation drag started");
         isDraggingRef.current = true;
         setIsSeeking(true);
-        lastSpinAngleRef.current = this.rotation;
         
-        // Capture exact time when drag started
-        dragStartTimeRef.current = seekValueRef.current;
+        // Capture starting positions
+        startRotation = this.rotation || 0;
+        startSeekTime = seekValueRef.current;
         setSeekDelta(0);
 
+        // Stop any existing spin animation
         if (spinTweenRef.current) spinTweenRef.current.kill();
 
+        // Show seek indicator
         if (spinIndicatorRef.current) {
           gsap.to(spinIndicatorRef.current, {
             duration: 0.3,
@@ -299,26 +434,32 @@ export function NowPlaying({
         }
       },
       onDrag: function (this: any) {
-        const angleDiff = this.rotation - lastSpinAngleRef.current;
-        // 360 degree spin = 10 seconds seek shift
-        const seekChange = (angleDiff / 360) * 10;
+        const currentRotation = this.rotation || 0;
+        const rotationDiff = currentRotation - startRotation;
         
-        setSeekValue((prev) => {
-          const dur = durationRef.current || 100;
-          const next = Math.max(0, Math.min(dur, prev + seekChange));
-          
-          // Calculate exact delta from start time
-          const delta = next - dragStartTimeRef.current;
-          setSeekDelta(delta);
-          
-          return next;
-        });
+        // Apply the rotation formula: (angle / 360) * 10 seconds
+        const seekChange = (rotationDiff / 360) * 10;
         
-        lastSpinAngleRef.current = this.rotation;
+        console.log("🎯 Draggable: Rotating, rotation:", currentRotation, "diff:", rotationDiff, "seekChange:", seekChange);
+        
+        // Apply visual rotation to the vinyl decoration
+        if (spinDecoRef.current) {
+          gsap.set(spinDecoRef.current, { rotation: currentRotation });
+        }
+        
+        // Update seek position
+        const newSeekTime = Math.max(0, Math.min(durationRef.current || 100, startSeekTime + seekChange));
+        setSeekValue(newSeekTime);
+        
+        // Update delta display
+        const delta = newSeekTime - startSeekTime;
+        setSeekDelta(delta);
       },
       onDragEnd: function (this: any) {
+        console.log("🎯 Draggable: Rotation drag ended");
         isDraggingRef.current = false;
         
+        // Hide seek indicator
         if (spinIndicatorRef.current) {
           gsap.to(spinIndicatorRef.current, {
             duration: 0.3,
@@ -329,12 +470,13 @@ export function NowPlaying({
           });
         }
 
-        setSeekValue((currentVal) => {
-          onSeekRef.current(currentVal);
+        // Apply the seek
+        setTimeout(() => {
+          onSeekRef.current(seekValueRef.current);
           setIsSeeking(false);
-          return currentVal;
-        });
+        }, 0);
 
+        // Resume spinning if playing
         if (isPlayingRef.current) {
           setTimeout(() => {
             if (!isDraggingRef.current) startSpinning();
@@ -346,6 +488,7 @@ export function NowPlaying({
     return () => {
       draggableInstances.forEach((inst) => inst.kill());
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Track-change 720° spin transition animation
@@ -368,12 +511,12 @@ export function NowPlaying({
       });
     }
 
-    if (albumArtRef.current) {
+    if (spinDecoRef.current) {
       if (spinTweenRef.current) spinTweenRef.current.kill();
-      const currentRot = Number(gsap.getProperty(albumArtRef.current, "rotation")) || 0;
+      const currentRot = Number(gsap.getProperty(spinDecoRef.current, "rotation")) || 0;
       const targetRot = Math.round((currentRot + 720) / 360) * 360;
 
-      gsap.to(albumArtRef.current, {
+      gsap.to(spinDecoRef.current, {
         duration: 1,
         rotation: targetRot,
         ease: "power3.out",
@@ -385,8 +528,9 @@ export function NowPlaying({
             currentTrack.videoId
           ) {
             const newSrc = `https://img.youtube.com/vi/${currentTrack.videoId}/hqdefault.jpg`;
-            if (albumImgRef.current.src !== newSrc) {
-              albumImgRef.current.src = newSrc;
+            const imgElement = albumImgRef.current.querySelector('img');
+            if (imgElement && imgElement.src !== newSrc) {
+              imgElement.src = newSrc;
             }
           }
         },
@@ -428,12 +572,57 @@ export function NowPlaying({
   const deltaSign = seekDelta > 0 ? "+" : seekDelta < 0 ? "-" : "";
   const indicatorText = `${deltaSign}${deltaFormatted}s (${formatTime(displayTime)})`;
 
-  if (isCompact) {
-    return (
-      <div className="w-full max-w-lg mx-auto px-4 select-none pt-4 transition-all duration-300">
+  // Expanded overlay (always in DOM, visibility toggled with CSS)
+  const expandedOverlay = (
+    <div
+      className={`fixed inset-0 z-[60] flex items-center justify-center transition-all duration-300 ${
+        expanded ? "bg-black/90 backdrop-blur-md opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
+      }`}
+      onClick={handleBackdropClick}
+    >
+      {/* Close button */}
+      <button
+        onClick={handleClose}
+        className={`absolute top-4 right-4 z-[70] p-2 rounded-full bg-black/50 hover:bg-white/20 text-white/80 hover:text-white transition-all ${
+          expanded ? "pointer-events-auto" : "pointer-events-none"
+        }`}
+        aria-label="Close expanded player"
+      >
+        <X size={24} />
+      </button>
+
+      {/* Instructional text */}
+      <p className="absolute top-4 left-1/2 -translate-x-1/2 text-sm text-white/60 font-medium">
+        Tap anywhere to minimize
+      </p>
+
+      {/* Centered iframe container - always in DOM, visibility controlled by parent */}
+      <div
+        ref={iframeOverlayRef}
+        className={`rounded-lg overflow-hidden shadow-2xl ${
+          expanded ? "pointer-events-auto" : "pointer-events-none"
+        }`}
+        style={{
+          width: `${iframeSize.w}px`,
+          height: `${iframeSize.h}px`,
+        }}
+      >
+        <div id="youtube-player" className="w-full h-full" />
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      {expandedOverlay}
+      
+      {/* Compact player UI - always in DOM, CSS visibility toggle */}
+      <div className={`w-full max-w-[95vw] sm:max-w-lg mx-auto px-2 sm:px-4 select-none pt-2 sm:pt-4 transition-all duration-300 ${
+        isCompact ? "flex" : "hidden"
+      }`}>
         <div
           ref={containerRef}
-          className="rounded-full px-4 py-2.5 sm:px-5 sm:py-3 flex items-center gap-3 sm:gap-4 relative transition-all duration-300 shadow-2xl border"
+          className="rounded-full px-2 py-1.5 sm:px-5 sm:py-3 flex items-center gap-1.5 sm:gap-4 relative transition-all duration-300 shadow-2xl border"
           style={{
             ...glassStyle,
             borderColor: `${accent}40`,
@@ -448,17 +637,20 @@ export function NowPlaying({
             }}
           />
 
-          {/* Tea Cup Icon */}
-          <div className="shrink-0 w-5 h-5 sm:w-6 sm:h-6 flex items-center justify-center relative z-10">
-            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full h-full drop-shadow-sm">
-              <path d="M9 7Q10 4 9 2" stroke="#f5ead7" strokeWidth="1.5" strokeLinecap="round" fill="none" opacity="0.6" className="animate-pulse" />
-              <path d="M13 6Q12 3 13 1" stroke="#f5ead7" strokeWidth="1.5" strokeLinecap="round" fill="none" opacity="0.6" className="animate-pulse" style={{ animationDelay: "0.5s" }} />
-              <ellipse cx="11" cy="20" rx="9" ry="2.5" fill="#f1f5f9" />
-              <ellipse cx="11" cy="20" rx="7" ry="1.5" fill="#e2e8f0" />
-              <path d="M17 11.5C20 11.5 21 12.5 21 14.5C21 16.5 19 17 17 17" stroke="#f1f5f9" strokeWidth="2" fill="none" />
-              <path d="M4 10C4 16 6.5 19 11 19C15.5 19 18 16 18 10H4Z" fill="#f8fafc" />
-              <ellipse cx="11" cy="10" rx="7" ry="1.5" fill="#9a3412" />
-            </svg>
+          {/* Compact mode thumbnail image */}
+          <div
+            onClick={handleExpandClick}
+            className="shrink-0 w-6 h-6 sm:w-7 sm:h-7 rounded-md overflow-hidden cursor-pointer relative z-10 ring-1 ring-white/20 hover:ring-white/40 transition-all active:scale-95 group"
+          >
+            <img
+              src={artSrc}
+              alt="Album art"
+              className="w-full h-full object-cover"
+            />
+            {/* Instructional tooltip - show on hover */}
+            <div className="absolute -bottom-6 left-1/2 -translate-x-1/2 text-[8px] text-white/60 whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none">
+              Tap to view video
+            </div>
           </div>
 
           {/* Song Title & Artist Marquee */}
@@ -478,9 +670,9 @@ export function NowPlaying({
             <button
               onClick={onPrevious}
               aria-label="Previous track"
-              className="p-1.5 rounded-full hover:bg-white/15 active:scale-95 transition text-white/80 hover:text-white"
+              className="p-1.5 sm:p-2 rounded-full hover:bg-white/15 active:scale-95 transition text-white/80 hover:text-white"
             >
-              <SkipBack size={14} fill="currentColor" />
+              <SkipBack size={14} fill="currentColor" className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </button>
 
             <KettleIcon
@@ -488,248 +680,326 @@ export function NowPlaying({
               accent={accent}
               onToggle={onTogglePlayPause}
               onWhistle={handleWhistle}
+              size="compact"
             />
 
             <button
               onClick={onNext}
               aria-label="Next track"
-              className="p-1.5 rounded-full hover:bg-white/15 active:scale-95 transition text-white/80 hover:text-white"
+              className="p-1.5 sm:p-2 rounded-full hover:bg-white/15 active:scale-95 transition text-white/80 hover:text-white"
             >
-              <SkipForward size={14} fill="currentColor" />
+              <SkipForward size={14} fill="currentColor" className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </button>
           </div>
 
-          {/* Mute Button */}
+          {/* Mute Button - Hidden on mobile */}
           <button
             onClick={onToggleMute}
             aria-label={isMuted ? "Unmute" : "Mute"}
-            className="p-1.5 rounded-full hover:bg-white/15 transition text-white/75 hover:text-white shrink-0 relative z-10"
+            className="hidden sm:flex w-11 h-11 rounded-full hover:bg-white/15 transition text-white/75 hover:text-white shrink-0 relative z-10 items-center justify-center"
           >
-            {isMuted || volume === 0 ? <VolumeX size={14} /> : <Volume2 size={14} />}
+            {isMuted || volume === 0 ? <VolumeX size={18} /> : <Volume2 size={18} />}
           </button>
 
-          {/* Expand Button */}
+          {/* Expand Button - hidden on mobile */}
           <button
             onClick={toggleCompact}
-            aria-label="Expand player"
-            className="p-1.5 rounded-full hover:bg-white/15 transition text-white/75 hover:text-white shrink-0 relative z-10"
+            aria-label="Expand Player"
+            className="hidden sm:flex w-11 h-11 rounded-full hover:bg-white/15 transition text-white/75 hover:text-white shrink-0 relative z-10 items-center justify-center"
             title="Expand Player"
           >
-            <Maximize2 size={14} />
+            <Maximize2 size={18} />
           </button>
         </div>
       </div>
-    );
-  }
 
-  return (
-    <div className="w-full max-w-2xl mx-auto px-4 select-none pt-12 sm:pt-16 relative">
-      <div
-        ref={containerRef}
-        className="rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row items-center sm:items-stretch gap-4 sm:gap-6 relative transition-all duration-300"
-        style={{
-          ...glassStyle,
-          borderColor: `${accent}40`
-        }}
-      >
-        {/* Smooth Radial Ambient Glow (Replaces hard rectangle div) */}
+      {/* Full vinyl player UI - always in DOM, CSS visibility toggle */}
+      <div className={`w-[90vw] sm:w-full sm:max-w-[640px] sm:min-w-[520px] md:w-[44rem] md:min-w-[42rem] md:max-w-[44rem] mx-auto px-2 sm:px-4 select-none pt-8 sm:pt-16 relative ${
+        isCompact ? "hidden" : "flex"
+      }`}>
         <div
-          className="absolute inset-0 rounded-3xl pointer-events-none transition-colors duration-500 opacity-30"
+          ref={containerRef}
+          className="rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row items-center sm:items-stretch gap-4 sm:gap-6 relative transition-all duration-300"
           style={{
-            background: `radial-gradient(circle at 25% 50%, ${accent}60 0%, transparent 65%)`,
-            filter: "blur(20px)",
+            ...glassStyle,
+            borderColor: `${accent}40`
           }}
-        />
-
-        {/* Minimize Button in Full View Header */}
-        <button
-          onClick={toggleCompact}
-          className="absolute top-3 right-3 z-30 p-1.5 rounded-full bg-black/30 hover:bg-white/20 text-white/70 hover:text-white transition-all"
-          title="Minimize Player"
-          aria-label="Minimize Player"
         >
-          <Minimize2 size={15} />
-        </button>
-
-        {/* LEFT: Vinyl Record sticking out of the sleeve */}
-        <div className="relative shrink-0 w-28 h-28 sm:w-32 sm:h-32 -mt-16 sm:-mt-20 cursor-grab active:cursor-grabbing touch-none group">
-          
-          {/* Spin to Seek Timeframe Indicator Badge */}
+          {/* Smooth Radial Ambient Glow */}
           <div
-            ref={spinIndicatorRef}
-            className="absolute -top-6 left-1/2 -translate-x-1/2 text-[10px] sm:text-xs font-bold tracking-wide px-3 py-1 rounded-full bg-black/80 border border-white/20 opacity-0 pointer-events-none whitespace-nowrap z-30 shadow-xl"
-            style={{ color: accent, textShadow: "0 2px 8px rgba(0,0,0,0.8)" }}
-          >
-            {indicatorText}
-          </div>
-
-          <div
-            ref={albumArtRef}
-            className="w-full h-full rounded-full overflow-hidden shadow-[0_12px_40px_rgba(0,0,0,0.8)] ring-2 ring-white/25 relative"
+            className="absolute inset-0 rounded-3xl pointer-events-none transition-colors duration-500 opacity-30"
             style={{
-              boxShadow: `0 12px 40px rgba(0,0,0,0.8), 0 0 24px ${accent}50`,
+              background: `radial-gradient(circle at 25% 50%, ${accent}60 0%, transparent 65%)`,
+              filter: "blur(20px)",
             }}
-          >
-            {artSrc ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                ref={albumImgRef}
-                src={artSrc}
-                alt={currentTrack.title}
-                draggable={false}
-                className="w-full h-full object-cover pointer-events-none"
-              />
-            ) : (
-              <div className="w-full h-full bg-neutral-900" />
-            )}
-            
-            {/* Vinyl Groove Rings */}
-            <div className="absolute inset-0 rounded-full border-[6px] border-black/30 pointer-events-none" />
-            <div className="absolute inset-2 rounded-full border-2 border-white/10 pointer-events-none" />
-            <div className="absolute inset-4 rounded-full border border-black/20 pointer-events-none" />
-          </div>
-
-          {/* Vinyl Center Hole Ring */}
-          <div
-            className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white/40 shadow-inner pointer-events-none"
-            style={{ width: "24%", height: "24%", background: "rgba(15,10,5,0.95)" }}
           />
-        </div>
 
-        {/* RIGHT: Track Details, Seek Bar, and Controls */}
-        <div className="flex-1 min-w-0 flex flex-col justify-center w-full pb-1 sm:pb-0">
-          
-          {/* Top Row of Right Section: Info & Controls */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 sm:gap-2 mb-4">
+          {/* Minimize Button in Full View Header - Top Right Corner (Outside flow) */}
+          <button
+            onClick={toggleCompact}
+            className="absolute -top-1 -right-1 sm:top-0 sm:right-0 z-50 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-black/50 hover:bg-black/70 text-white/70 hover:text-white transition-all flex items-center justify-center shadow-xl border border-white/10"
+            title="Minimize Player"
+            aria-label="Minimize Player"
+          >
+            <Minimize2 size={14} className="sm:w-4 sm:h-4" />
+          </button>
+
+          {/* LEFT: Vinyl Record with layer architecture */}
+          {/* Static wrapper - doesn't rotate, holds text overlays */}
+          <div className="relative shrink-0 w-28 h-28 sm:w-32 sm:h-32 -mt-16 sm:-mt-20 group">
             
-            {/* Music Info (Title & Artist) */}
-            <div ref={songDetailsRef} className="flex-1 min-w-0 text-center sm:text-left">
-              <p className="text-[10px] sm:text-[11px] font-bold tracking-widest uppercase text-white/50 mb-1 truncate">
-                {playlistLabel}
-              </p>
-              <MarqueeText
-                key={`title-${currentTrack.videoId}`}
-                className="text-lg sm:text-xl font-bold text-white leading-tight drop-shadow-md"
-                accent={accent}
-              >
-                {currentTrack.title || "Loading..."}
-              </MarqueeText>
-              {currentTrack.artist && (
-                <MarqueeText
-                  key={`artist-${currentTrack.videoId}`}
-                  className="text-sm text-white/80 mt-0.5 font-medium drop-shadow-sm"
-                  accent={accent}
-                >
-                  {currentTrack.artist}
-                </MarqueeText>
-              )}
+            {/* Instructional tooltip - stays upright (outside rotating container) */}
+            <div className="absolute -bottom-8 left-1/2 -translate-x-1/2 text-[10px] text-white/60 whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none z-40">
+              Drag to seek · Tap to view video
+            </div>
+            
+            {/* Spin to Seek Timeframe Indicator Badge - stays upright (outside rotating container) */}
+            <div
+              ref={spinIndicatorRef}
+              className="absolute -top-6 left-1/2 -translate-x-1/2 text-[10px] sm:text-xs font-bold tracking-wide px-3 py-1 rounded-full bg-black/80 border border-white/20 opacity-0 pointer-events-none whitespace-nowrap z-40 shadow-xl"
+              style={{ color: accent, textShadow: "0 2px 8px rgba(0,0,0,0.8)" }}
+            >
+              {indicatorText}
             </div>
 
-            {/* Transport & Volume Controls */}
-            <div className="flex items-center justify-center sm:justify-end gap-2 sm:gap-3 shrink-0 bg-black/20 rounded-full p-1.5 border border-white/5 shadow-inner">
-              
-              {/* Transport Controls */}
-              <div className="flex items-center gap-1 sm:gap-2">
-                <button
-                  onClick={onPrevious}
-                  aria-label="Previous track"
-                  className="p-2 rounded-full hover:bg-white/15 active:scale-90 hover:scale-105 transition-all duration-200 text-white/80 hover:text-white"
+            {/* Rotatable vinyl container - GSAP Draggable target */}
+            <div
+              ref={vinylContainerRef}
+              onClick={handleExpandClick}
+              className="absolute inset-0 w-full h-full cursor-grab active:cursor-grabbing touch-none z-10"
+            >
+              {/* Rotating container - contains both album art and groove rings */}
+              <div
+                ref={spinDecoRef}
+                className="absolute inset-0 w-full h-full rounded-full pointer-events-none"
+              >
+                {/* Thumbnail image layer */}
+                <div
+                  ref={albumArtRef}
+                  className="absolute inset-0 w-full h-full rounded-full overflow-hidden shadow-[0_12px_40px_rgba(0,0,0,0.8)] ring-2 ring-white/25 pointer-events-none"
+                  style={{
+                    boxShadow: `0 12px 40px rgba(0,0,0,0.8), 0 0 24px ${accent}50`,
+                  }}
                 >
-                  <SkipBack size={18} fill="currentColor" />
-                </button>
+                  <img
+                    ref={albumImgRef}
+                    src={artSrc}
+                    alt="Album art"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
 
-                <KettleIcon
-                  isPlaying={isPlaying}
-                  accent={accent}
-                  onToggle={onTogglePlayPause}
-                  onWhistle={handleWhistle}
-                />
-
-                <button
-                  onClick={onNext}
-                  aria-label="Next track"
-                  className="p-2 rounded-full hover:bg-white/15 active:scale-90 hover:scale-105 transition-all duration-200 text-white/80 hover:text-white"
-                >
-                  <SkipForward size={18} fill="currentColor" />
-                </button>
-              </div>
-
-              {/* Separator */}
-              <div className="w-px h-8 bg-white/10 mx-1" />
-
-              {/* Volume Control */}
-              <div className="flex items-center gap-1.5 px-2">
-                <button
-                  onClick={onToggleMute}
-                  aria-label={isMuted ? "Unmute" : "Mute"}
-                  className="p-1 rounded-full hover:bg-white/15 transition text-white/75 hover:text-white"
-                >
-                  {isMuted || volume === 0 ? <VolumeX size={16} /> : <Volume2 size={16} />}
-                </button>
-                <div className="hidden sm:flex w-16 items-center">
-                  <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    value={isMuted ? 0 : volume}
-                    onChange={(e) => onVolumeChange(Number(e.target.value))}
-                    className="w-full h-1 bg-white/20 rounded-lg appearance-none cursor-pointer"
-                    style={{ accentColor: accent }}
+                {/* Groove rings overlay */}
+                <div className="absolute inset-0 w-full h-full rounded-full pointer-events-none">
+                  <div className="absolute inset-0 rounded-full border-[6px] border-black/25" />
+                  <div className="absolute inset-2 rounded-full border-2 border-white/8" />
+                  <div className="absolute inset-4 rounded-full border border-black/15" />
+                  
+                  {/* Center hole ring at 24% dimensions */}
+                  <div
+                    className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white/40 shadow-inner"
+                    style={{ width: "24%", height: "24%", background: "rgba(15,10,5,0.95)" }}
                   />
                 </div>
               </div>
-
             </div>
           </div>
 
-          {/* Bottom Row of Right Section: Full-Width Seek Bar & Timestamps */}
-          <div className="flex flex-col gap-1.5 w-full">
-            <div className="relative w-full flex items-center h-5 group">
-              {/* Seek Track Background */}
-              <div className="w-full h-1.5 rounded-full bg-black/40 overflow-hidden relative shadow-inner">
-                <div
-                  className="h-full rounded-full transition-all duration-75 relative"
-                  style={{
-                    width: `${progressPct}%`,
-                    background: accent,
-                    boxShadow: `0 0 12px ${accent}`,
-                  }}
+          {/* RIGHT: Track Details, Seek Bar, and Controls */}
+          <div className="flex-1 w-full sm:min-w-[280px] sm:max-w-[500px] flex flex-col justify-center pb-1 sm:pb-0 overflow-hidden">
+            
+            {/* Top Row of Right Section: Info & Controls */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 sm:gap-2 mb-4">
+              
+              {/* Music Info (Title & Artist) */}
+              <div ref={songDetailsRef} className="w-full max-w-full overflow-hidden text-center sm:text-left sm:flex-1 sm:max-w-[400px]">
+                <p className="text-[10px] sm:text-[11px] font-bold tracking-widest uppercase text-white/50 mb-1 truncate">
+                  {playlistLabel}
+                </p>
+                <MarqueeText
+                  key={`title-${currentTrack.videoId}`}
+                  className="text-lg sm:text-xl font-bold text-white leading-tight drop-shadow-md"
+                  accent={accent}
                 >
-                  {/* Subtle highlight inside the progress bar */}
-                  <div className="absolute inset-0 bg-gradient-to-b from-white/30 to-transparent" />
-                </div>
+                  {currentTrack.title || "Loading..."}
+                </MarqueeText>
+                {currentTrack.artist && (
+                  <MarqueeText
+                    key={`artist-${currentTrack.videoId}`}
+                    className="text-sm text-white/80 mt-0.5 font-medium drop-shadow-sm"
+                    accent={accent}
+                  >
+                    {currentTrack.artist}
+                  </MarqueeText>
+                )}
               </div>
 
-              {/* Range Input for Instant Seeking */}
-              <input
-                type="range"
-                min={0}
-                max={duration || 100}
-                step={0.1}
-                value={seekValue}
-                onMouseDown={() => setIsSeeking(true)}
-                onTouchStart={() => setIsSeeking(true)}
-                onChange={(e) => setSeekValue(Number(e.target.value))}
-                onMouseUp={(e) => {
-                  setIsSeeking(false);
-                  onSeek(Number((e.target as HTMLInputElement).value));
-                }}
-                onTouchEnd={(e) => {
-                  setIsSeeking(false);
-                  onSeek(Number((e.target as HTMLInputElement).value));
-                }}
-                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer touch-none"
-              />
+              {/* Transport & Volume Controls */}
+              <div className="flex items-center justify-center sm:justify-end gap-2 sm:gap-3 shrink-0 bg-black/20 rounded-full p-1.5 border border-white/5 shadow-inner">
+                
+                {/* Transport Controls */}
+                <div className="flex items-center gap-1 sm:gap-2">
+                  <button
+                    onClick={onPrevious}
+                    aria-label="Previous track"
+                    className="p-[13px] rounded-full hover:bg-white/15 active:scale-90 hover:scale-105 transition-all duration-200 text-white/80 hover:text-white"
+                  >
+                    <SkipBack size={18} fill="currentColor" />
+                  </button>
+
+                  <KettleIcon
+                    isPlaying={isPlaying}
+                    accent={accent}
+                    onToggle={onTogglePlayPause}
+                    onWhistle={handleWhistle}
+                    size="full"
+                  />
+
+                  <button
+                    onClick={onNext}
+                    aria-label="Next track"
+                    className="p-[13px] rounded-full hover:bg-white/15 active:scale-90 hover:scale-105 transition-all duration-200 text-white/80 hover:text-white"
+                  >
+                    <SkipForward size={18} fill="currentColor" />
+                  </button>
+                </div>
+
+                {/* Separator */}
+                <div className="w-px h-8 bg-white/10 mx-1" />
+
+                {/* Volume Control with Vertical Hover Slider */}
+                <div className="relative group">
+                  <button
+                    onClick={onToggleMute}
+                    aria-label={isMuted ? "Unmute" : "Mute"}
+                    className="w-11 h-11 rounded-full hover:bg-white/15 transition text-white/75 hover:text-white flex items-center justify-center"
+                  >
+                    {isMuted || volume === 0 ? <VolumeX size={18} /> : <Volume2 size={18} />}
+                  </button>
+                  
+                  {/* Vertical Volume Slider - Appears on Hover (Goes Upward) */}
+                  <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 opacity-0 scale-95 pointer-events-none group-hover:opacity-100 group-hover:scale-100 group-hover:pointer-events-auto transition-all duration-300 z-50">
+                    <div className="bg-black/90 backdrop-blur-md rounded-2xl p-3 shadow-2xl border border-white/20 flex flex-col items-center gap-2">
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        value={isMuted ? 0 : volume}
+                        onChange={(e) => {
+                          const val = Number(e.target.value);
+                          onVolumeChange(val);
+                          if (isMuted && val > 0) {
+                            onToggleMute();
+                          }
+                        }}
+                        className="h-24 w-2 bg-white/20 rounded-lg appearance-none cursor-pointer [writing-mode:bt-lr] [-webkit-appearance:slider-vertical]"
+                        style={{ accentColor: accent }}
+                      />
+                      <span className="text-[10px] font-bold text-white/60 tracking-wider">
+                        {volume}%
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+              </div>
             </div>
 
-            <div className="flex items-center justify-between text-[11px] font-mono text-white/60 px-0.5 tracking-wide">
-              <span>{formatTime(displayTime)}</span>
-              <span>{formatTime(duration)}</span>
+            {/* Bottom Row of Right Section: Full-Width Seek Bar & Timestamps */}
+            <div className="flex flex-col gap-1.5 w-full">
+              <div className="relative w-full flex items-center h-5 group">
+                {/* Seek Track Background */}
+                <div className="w-full h-1.5 rounded-full bg-black/40 overflow-hidden relative shadow-inner">
+                  <div
+                    className="h-full rounded-full transition-all duration-75 relative"
+                    style={{
+                      width: `${progressPct}%`,
+                      background: accent,
+                      boxShadow: `0 0 12px ${accent}`,
+                    }}
+                  >
+                    {/* Subtle highlight inside the progress bar */}
+                    <div className="absolute inset-0 bg-gradient-to-b from-white/30 to-transparent" />
+                  </div>
+                </div>
+
+                {/* Range Input for Instant Seeking */}
+                <input
+                  type="range"
+                  min={0}
+                  max={duration || 100}
+                  step={0.1}
+                  value={seekValue}
+                  onMouseDown={() => setIsSeeking(true)}
+                  onTouchStart={() => setIsSeeking(true)}
+                  onChange={(e) => setSeekValue(Number(e.target.value))}
+                  onMouseUp={(e) => {
+                    setIsSeeking(false);
+                    onSeek(Number((e.target as HTMLInputElement).value));
+                  }}
+                  onTouchEnd={(e) => {
+                    setIsSeeking(false);
+                    onSeek(Number((e.target as HTMLInputElement).value));
+                  }}
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer touch-none"
+                />
+              </div>
+
+              <div className="flex items-center justify-between text-[11px] font-mono text-white/60 px-0.5 tracking-wide">
+                <span>{formatTime(displayTime)}</span>
+                <span>{formatTime(duration)}</span>
+              </div>
             </div>
+
           </div>
 
+          {/* Loading skeleton overlay - appears OVER the vinyl when !isReady */}
+          {!isReady && (
+            <div className="absolute inset-0 rounded-3xl flex flex-col sm:flex-row items-center sm:items-stretch gap-4 sm:gap-6 p-4 sm:p-5"
+              style={{
+                ...glassStyle,
+                borderColor: `${accent}40`
+              }}
+            >
+              {/* Loading vinyl placeholder */}
+              <div className="relative shrink-0 w-28 h-28 sm:w-32 sm:h-32 -mt-16 sm:-mt-20">
+                <div className="w-full h-full rounded-full overflow-hidden shadow-[0_12px_40px_rgba(0,0,0,0.8)] ring-2 ring-white/25 bg-neutral-900 animate-pulse" />
+              </div>
+
+              {/* Loading content */}
+              <div className="flex-1 min-w-0 flex flex-col justify-center w-full pb-1 sm:pb-0 opacity-40">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 sm:gap-2 mb-4">
+                  <div className="flex-1 min-w-0 text-center sm:text-left">
+                    <p className="text-lg sm:text-xl font-bold text-white/60 pointer-events-none">
+                      Loading player...
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-center sm:justify-end gap-2 sm:gap-3 shrink-0 bg-black/20 rounded-full p-1.5 border border-white/5 shadow-inner pointer-events-none">
+                    <button disabled className="p-2 rounded-full text-white/40">
+                      <SkipBack size={18} fill="currentColor" />
+                    </button>
+                    <div className="w-10 h-10 rounded-full bg-white/20" />
+                    <button disabled className="p-2 rounded-full text-white/40">
+                      <SkipForward size={18} fill="currentColor" />
+                    </button>
+                    <div className="w-px h-8 bg-white/10 mx-1" />
+                    <button disabled className="p-1 rounded-full text-white/40">
+                      <Volume2 size={16} />
+                    </button>
+                  </div>
+                </div>
+                <div className="flex flex-col gap-1.5 w-full">
+                  <div className="w-full h-1.5 rounded-full bg-black/40" />
+                  <div className="flex items-center justify-between text-[11px] font-mono text-white/40 px-0.5">
+                    <span>0:00</span>
+                    <span>0:00</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
-    </div>
+    </>
   );
 }

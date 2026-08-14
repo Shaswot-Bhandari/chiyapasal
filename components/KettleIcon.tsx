@@ -7,9 +7,10 @@ interface KettleIconProps {
   accent: string;
   onToggle: () => void;
   onWhistle: () => void;
+  size?: 'compact' | 'full';
 }
 
-export function KettleIcon({ isPlaying, accent, onToggle, onWhistle }: KettleIconProps) {
+export function KettleIcon({ isPlaying, accent, onToggle, onWhistle, size = 'full' }: KettleIconProps) {
   const [isShaking, setIsShaking] = useState(false);
   const longPressTimer = useRef<NodeJS.Timeout | null>(null);
   const lastClickTime = useRef<number>(0);
@@ -59,12 +60,23 @@ export function KettleIcon({ isPlaying, accent, onToggle, onWhistle }: KettleIco
     setTimeout(() => setIsShaking(false), 500);
   };
 
+  // Size variants for responsive button sizing
+  const sizeClasses = {
+    compact: "w-10 h-10 sm:w-[52px] sm:h-[52px]", // 40px mobile, 52px desktop
+    full: "w-12 h-12 sm:w-[60px] sm:h-[60px]"     // 48px mobile, 60px desktop
+  };
+
+  const iconSizes = {
+    compact: 20, // Smaller icon for compact mode
+    full: 24     // Current size for full mode
+  };
+
   return (
     <button
       onClick={handleClick}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
-      className={`relative w-16 h-16 rounded-full bg-white/20 hover:bg-white/30 transition-all flex items-center justify-center ${
+      className={`relative ${sizeClasses[size]} rounded-full bg-white/20 hover:bg-white/30 transition-all flex items-center justify-center ${
         isShaking ? "animate-shake" : ""
       }`}
       style={{
@@ -72,10 +84,10 @@ export function KettleIcon({ isPlaying, accent, onToggle, onWhistle }: KettleIco
       }}
       aria-label={isPlaying ? "Pause" : "Play"}
     >
-      {/* Kettle SVG - larger */}
+      {/* Kettle SVG - responsive */}
       <svg
-        width="36"
-        height="36"
+        width={iconSizes[size]}
+        height={iconSizes[size]}
         viewBox="0 0 24 24"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"

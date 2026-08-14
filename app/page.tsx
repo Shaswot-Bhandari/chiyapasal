@@ -50,6 +50,13 @@ export default function Home() {
     }
   };
 
+  const handleSplashStart = () => {
+    // Trigger play on user interaction to enable autoplay
+    if (!isPlaying && isReady) {
+      togglePlayPause();
+    }
+  };
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
@@ -104,13 +111,8 @@ export default function Home() {
       style={{ "--accent": currentScene.accent } as React.CSSProperties}
       onMouseMove={handleMouseMove}
     >
-      <SplashScreen isReady={isReady} />
+      <SplashScreen isReady={isReady} onStart={handleSplashStart} />
       <ControlsOverlay sceneId={currentScene.id} />
-
-      {/* Hidden YouTube Player (runs in background) */}
-      <div className="fixed -left-[9999px] top-0 opacity-0 pointer-events-none w-1 h-1 overflow-hidden z-[-1]">
-        <div id="youtube-player" />
-      </div>
 
       {/* All Background Images - Preloaded and Stacked */}
       {scenes.map((scene) => (
@@ -189,7 +191,7 @@ export default function Home() {
       <ChiyaLovers accent={currentScene.accent} />
 
       {/* Text Content - positioned in upper third */}
-      <div className="relative z-20 flex flex-col items-center justify-start min-h-screen pt-[12vh] sm:pt-[18vh] md:pt-[24vh] lg:pt-[28vh] px-4 pb-48 pointer-events-none">
+      <div className="relative z-20 flex flex-col items-center justify-start min-h-screen pt-[18vh] sm:pt-[15vh] md:pt-[20vh] lg:pt-[24vh] px-4 pb-48 pointer-events-none">
         <div className="text-center">
           <h1
             className="text-4xl sm:text-6xl md:text-7xl lg:text-8xl xl:text-9xl 2xl:text-[10rem] font-[family-name:var(--font-yatra-one)] text-white mb-2 sm:mb-4 transition-opacity duration-300"
@@ -208,26 +210,25 @@ export default function Home() {
 
       {/* Quote + Now Playing, pinned together at the bottom */}
       <div className="fixed bottom-0 left-0 right-0 z-30 flex flex-col items-center safe-bottom pb-2 sm:pb-3 pt-1 pointer-events-none max-h-[50dvh]">
-        <div className="pointer-events-auto flex flex-col items-center w-full px-2 sm:px-4 gap-2 sm:gap-4 xl:max-w-3xl xl:mx-auto overflow-hidden">
+        <div className="pointer-events-auto flex flex-col items-center w-full max-w-full mx-auto px-2 sm:px-4 gap-2 sm:gap-4 overflow-hidden">
           <QuoteRotator />
-          {isReady && (
-            <NowPlaying
-              isPlaying={isPlaying}
-              currentTrack={currentTrack}
-              playlistLabel={currentScene.playlistLabel}
-              currentTime={currentTime}
-              duration={duration}
-              accent={currentScene.accent}
-              volume={volume}
-              isMuted={isMuted}
-              onTogglePlayPause={togglePlayPause}
-              onPrevious={previousTrack}
-              onNext={nextTrack}
-              onSeek={seekTo}
-              onVolumeChange={setVolume}
-              onToggleMute={toggleMute}
-            />
-          )}
+          <NowPlaying
+            isReady={isReady}
+            isPlaying={isPlaying}
+            currentTrack={currentTrack}
+            playlistLabel={currentScene.playlistLabel}
+            currentTime={currentTime}
+            duration={duration}
+            accent={currentScene.accent}
+            volume={volume}
+            isMuted={isMuted}
+            onTogglePlayPause={togglePlayPause}
+            onPrevious={previousTrack}
+            onNext={nextTrack}
+            onSeek={seekTo}
+            onVolumeChange={setVolume}
+            onToggleMute={toggleMute}
+          />
           <span
             className="mt-1 text-[11px] sm:text-xs text-white/70 font-[family-name:var(--font-noto-sans-devanagari)]"
             style={{ textShadow: "0 1px 6px rgba(0,0,0,0.8)" }}

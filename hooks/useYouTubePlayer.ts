@@ -96,8 +96,8 @@ export function useYouTubePlayer(initialMoodId: string) {
       const firstTrack = resolveTrack(tracks[firstIndex]);
 
       playerRef.current = new window.YT.Player("youtube-player", {
-        height: "1",
-        width: "1",
+        height: "100%",
+        width: "100%",
         videoId: firstTrack.videoId,
         playerVars: {
           autoplay: 1,

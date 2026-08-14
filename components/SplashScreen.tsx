@@ -6,30 +6,37 @@ import { Coffee } from "lucide-react";
 
 interface SplashScreenProps {
   isReady: boolean;
+  onStart?: () => void;
 }
 
-export function SplashScreen({ isReady }: SplashScreenProps) {
+export function SplashScreen({ isReady, onStart }: SplashScreenProps) {
   const [shouldRender, setShouldRender] = useState(true);
   const [opacity, setOpacity] = useState(1);
+  const [canStart, setCanStart] = useState(false);
 
   useEffect(() => {
-    if (isReady) {
-      // Start fade out when ready
+    if (isReady && !canStart) {
+      setCanStart(true);
+    }
+  }, [isReady, canStart]);
+
+  const handleClick = () => {
+    if (canStart && onStart) {
+      onStart();
       setOpacity(0);
-      // Remove from DOM after transition completes (700ms)
-      const timer = setTimeout(() => {
+      setTimeout(() => {
         setShouldRender(false);
       }, 700);
-      return () => clearTimeout(timer);
     }
-  }, [isReady]);
+  };
 
   if (!shouldRender) return null;
 
   return (
     <div
-      className="fixed inset-0 z-[9999] bg-[#1a1a1a] flex flex-col items-center justify-center transition-opacity duration-700 ease-in-out"
+      className="fixed inset-0 z-[9999] bg-[#1a1a1a] flex flex-col items-center justify-center transition-opacity duration-700 ease-in-out cursor-pointer"
       style={{ opacity }}
+      onClick={handleClick}
     >
       <div className="relative animate-pulse flex flex-col items-center gap-6">
         <Coffee size={80} className="text-[#d97b3f] opacity-80" />
@@ -45,7 +52,7 @@ export function SplashScreen({ isReady }: SplashScreenProps) {
           चिया पसल
         </h1>
         <p className="text-sm font-[family-name:var(--font-noto-sans-devanagari)] text-white/50 tracking-wider">
-          Brewing your experience...
+          {canStart ? "Tap anywhere to start" : "Brewing your experience..."}
         </p>
       </div>
 

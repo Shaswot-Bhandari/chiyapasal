@@ -9,14 +9,14 @@ interface SceneSwitcherProps {
 
 export function SceneSwitcher({ currentScene, onSceneChange }: SceneSwitcherProps) {
   return (
-    <div className="fixed safe-top left-1/2 -translate-x-1/2 z-30">
-      <div className="bg-black/40 backdrop-blur-sm rounded-full px-0.5 py-0.5 sm:px-2 sm:py-2 flex gap-0.5 sm:gap-2 shadow-lg">
+    <div className="fixed top-16 sm:safe-top left-1/2 -translate-x-1/2 z-30">
+      <div className="bg-black/40 backdrop-blur-sm rounded-full px-1 py-1 sm:px-2 sm:py-2 flex gap-1 sm:gap-2 shadow-lg">
         {scenes.map((scene) => (
           <button
             key={scene.id}
             onClick={() => onSceneChange(scene)}
             className={`
-              px-1.5 py-1 sm:px-4 sm:py-2 rounded-full text-[9px] sm:text-base font-[family-name:var(--font-noto-sans-devanagari)] transition-all duration-300 relative
+              px-2 py-1 sm:px-4 sm:py-2 rounded-full text-[11px] sm:text-base font-[family-name:var(--font-noto-sans-devanagari)] transition-all duration-300 relative min-h-[44px] flex items-center justify-center
               ${
                 currentScene.id === scene.id
                   ? "bg-white text-black font-semibold"

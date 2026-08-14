@@ -163,7 +163,7 @@ export function ControlsOverlay({ sceneId }: ControlsOverlayProps) {
       <div className="sm:hidden fixed safe-top safe-right mt-12 z-50">
         <button
           onClick={() => setIsMenuOpen(!isMenuOpen)}
-          className="w-9 h-9 flex items-center justify-center rounded-full bg-black/40 backdrop-blur-[8px] text-white/90 transition-all shadow-lg border border-white/5"
+          className="w-11 h-11 flex items-center justify-center rounded-full bg-black/40 backdrop-blur-[8px] text-white/90 transition-all shadow-lg border border-white/5"
         >
           <MoreVertical size={18} />
         </button>
