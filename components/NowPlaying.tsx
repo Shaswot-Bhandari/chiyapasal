@@ -714,7 +714,7 @@ export function NowPlaying({
       </div>
 
       {/* Full vinyl player UI - always in DOM, CSS visibility toggle */}
-      <div className={`w-[90vw] sm:w-full sm:max-w-[640px] sm:min-w-[520px] md:w-[44rem] md:min-w-[42rem] md:max-w-[44rem] mx-auto px-2 sm:px-4 select-none pt-8 sm:pt-16 relative ${
+      <div className={`w-[90vw] sm:w-full sm:max-w-[640px] sm:min-w-[520px] md:w-[44rem] md:min-w-[44rem] md:max-w-[44rem] mx-auto px-2 sm:px-4 select-none pt-8 sm:pt-16 relative ${
         isCompact ? "hidden" : "flex"
       }`}>
         <div

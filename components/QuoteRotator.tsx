@@ -106,18 +106,41 @@ export function QuoteRotator() {
   const [visible, setVisible] = useState(true);
   const [mounted, setMounted] = useState(false);
   const [lastReset, setLastReset] = useState(Date.now());
+  const [quoteLength, setQuoteLength] = useState<'short' | 'medium' | 'long'>('medium');
 
   const showNextQuote = useCallback(() => {
     setVisible(false);
     setTimeout(() => {
-      setQuote((current) => getRandomQuote(current.text));
+      const newQuote = getRandomQuote(quote.text);
+      setQuote(newQuote);
       setVisible(true);
+      
+      // Calculate quote length for dynamic sizing (desktop only)
+      const totalLength = newQuote.text.length + (newQuote.author?.length || 0);
+      if (totalLength < 30) {
+        setQuoteLength('short');
+      } else if (totalLength < 60) {
+        setQuoteLength('medium');
+      } else {
+        setQuoteLength('long');
+      }
     }, FADE_MS);
-  }, []);
+  }, [quote]);
 
   useEffect(() => {
     setMounted(true);
-    setQuote(getRandomQuote());
+    const initialQuote = getRandomQuote();
+    setQuote(initialQuote);
+    
+    // Set initial quote length
+    const totalLength = initialQuote.text.length + (initialQuote.author?.length || 0);
+    if (totalLength < 30) {
+      setQuoteLength('short');
+    } else if (totalLength < 60) {
+      setQuoteLength('medium');
+    } else {
+      setQuoteLength('long');
+    }
   }, []);
 
   useEffect(() => {
@@ -134,17 +157,25 @@ export function QuoteRotator() {
     setLastReset(Date.now());
   };
 
+  // Dynamic font size based on quote length (desktop only)
+  const textSizeClass = {
+    short: 'sm:text-lg',     // Larger for short quotes
+    medium: 'sm:text-base',  // Normal for medium quotes
+    long: 'sm:text-sm',      // Smaller for long quotes
+  }[quoteLength];
+
   return (
     <div className="relative z-20 flex justify-center mb-3 px-4 w-full">
       <button
         onClick={handleClick}
-        className="flex items-center gap-3 px-5 py-3 rounded-full w-full max-w-[90vw] sm:max-w-md cursor-pointer transition-all active:scale-95 text-left"
+        className={`flex items-center gap-3 px-5 py-3 rounded-full max-w-[90vw] sm:max-w-[min(600px,80vw)] cursor-pointer transition-all active:scale-95 text-left`}
         style={{
           background: "rgba(0,0,0,0.35)",
           backdropFilter: "blur(10px)",
           WebkitBackdropFilter: "blur(10px)",
           opacity: visible ? 1 : 0,
           transitionDuration: `${FADE_MS}ms`,
+          width: 'fit-content',
         }}
         aria-label="Show another quote"
       >
@@ -163,7 +194,7 @@ export function QuoteRotator() {
 
         <MarqueeQuote>
           <span
-            className="font-[family-name:var(--font-noto-sans-devanagari)] text-sm sm:text-base leading-snug"
+            className={`font-[family-name:var(--font-noto-sans-devanagari)] text-sm ${textSizeClass} leading-snug`}
             style={{ color: "#f5ead7" }}
           >
             {quote.text}
